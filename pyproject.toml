@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Evidence-based investigation of synthetic payment failures"
 readme = "README.md"
 requires-python = ">=3.11"
-dependencies = []
+dependencies = ["pandas>=2.2,<3"]
 
 [build-system]
 requires = ["setuptools>=68"]
@@ -12,3 +12,4 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
