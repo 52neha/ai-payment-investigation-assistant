@@ -41,3 +41,15 @@ Dependencies will be added as each project milestone needs them.
 ## Data and safety
 
 All example transactions and procedures are synthetic. Treat model output as an analyst aid, not a payment decision or financial instruction. Do not add secrets to Git; use environment variables for service credentials when integrations are introduced.
+
+## Start the local database
+
+Copy `.env.example` to `.env`, then start PostgreSQL with Docker Compose:
+
+```powershell
+Copy-Item .env.example .env
+ docker compose up -d postgres
+```
+
+The first startup runs `migrations/001_initial_schema.sql` and creates the tables. The local port defaults to `5433` to avoid colliding with another PostgreSQL service. The password in `.env.example` is only for local development; do not use it for a deployed database.
+
