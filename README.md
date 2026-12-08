@@ -53,3 +53,15 @@ Copy-Item .env.example .env
 
 The first startup runs `migrations/001_initial_schema.sql` and creates the tables. The local port defaults to `5433` to avoid colliding with another PostgreSQL service. The password in `.env.example` is only for local development; do not use it for a deployed database.
 
+
+## Analyze transaction failures with SQL
+
+Once the database is running and the synthetic CSV has been generated, import the CSV once:
+
+```powershell
+docker compose up -d postgres
+docker compose exec -T postgres psql -U payment_app -d payment_investigator -c "\copy transactions FROM '/seed/transactions.csv' WITH (FORMAT csv, HEADER true)"
+docker compose exec postgres psql -U payment_app -d payment_investigator -f /scripts/day6_failure_analysis.sql
+```
+
+The first query returns overall failure rates by processor. The remaining queries group failures by error code and payment method and inspect retries. Import the same CSV only once; repeated imports hit the transaction primary key.
