@@ -65,3 +65,14 @@ docker compose exec postgres psql -U payment_app -d payment_investigator -f /scr
 ```
 
 The first query returns overall failure rates by processor. The remaining queries group failures by error code and payment method and inspect retries. Import the same CSV only once; repeated imports hit the transaction primary key.
+
+## Run the analysis app in Docker
+
+The current app container runs the Day 4 CSV analysis command. FastAPI will replace this command when the API is added later.
+
+```powershell
+docker compose build app
+docker compose run --rm app
+```
+
+`docker compose run` starts the healthy PostgreSQL dependency and runs the analysis container for this command. The CSV is copied into the image during build, so regenerate it and rebuild the image if the source data changes.

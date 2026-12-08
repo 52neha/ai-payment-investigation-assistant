@@ -1,4 +1,14 @@
 services:
+  app:
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_HOST: postgres
+      DATABASE_PORT: 5432
+      DATABASE_NAME: ${POSTGRES_DB:-payment_investigator}
+
   postgres:
     image: postgres:16-alpine
     container_name: payment-investigator-postgres
@@ -22,5 +32,3 @@ services:
 
 volumes:
   payment_postgres_data:
-
-
