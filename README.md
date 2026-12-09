@@ -76,3 +76,21 @@ docker compose run --rm app
 ```
 
 `docker compose run` starts the healthy PostgreSQL dependency and runs the analysis container for this command. The CSV is copied into the image during build, so regenerate it and rebuild the image if the source data changes.
+
+## Explore transactions through the API
+
+Install the API dependencies in the active virtual environment, then start the development server:
+
+```powershell
+python -m pip install "fastapi[standard]"
+$env:PYTHONPATH = "$PWD\src"
+python -m uvicorn payment_investigator.api:app --reload
+```
+
+Open <http://127.0.0.1:8000/docs> for interactive API documentation. The API provides `/health`, `GET /transactions` (optional `status`, `processor`, and `limit` filters), `GET /transactions/{transaction_id}`, and `POST /transactions/reload`. The first version loads the synthetic CSV into memory at startup.
+
+To run it in Docker instead, rebuild and start the app and database services:
+
+```powershell
+docker compose up --build
+```

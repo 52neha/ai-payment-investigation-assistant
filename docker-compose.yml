@@ -1,6 +1,8 @@
 services:
   app:
     build: .
+    ports:
+      - "8000:8000"
     depends_on:
       postgres:
         condition: service_healthy
@@ -32,3 +34,4 @@ services:
 
 volumes:
   payment_postgres_data:
+
