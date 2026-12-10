@@ -1,4 +1,4 @@
-"""FastAPI endpoints for exploring synthetic payment transactions."""
+"""FastAPI endpoints for synthetic transaction investigations."""
 
 import csv
 from contextlib import asynccontextmanager
@@ -6,11 +6,17 @@ from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
 from typing import Annotated
+from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, Query, Request, Response, status
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from payment_investigator.models import PaymentStatus, Transaction
+from payment_investigator.models import (
+    Evidence,
+    InvestigationReport,
+    PaymentStatus,
+    Transaction,
+)
 
 
 DATA_PATH = (
@@ -38,11 +44,50 @@ class TransactionResponse(BaseModel):
 class HealthResponse(BaseModel):
     status: str
     transaction_count: int
+    investigation_count: int
 
 
 class ReloadResponse(BaseModel):
     loaded: int
     source: str
+
+
+class InvestigationRequest(BaseModel):
+    transaction_ids: list[Annotated[str, Field(min_length=1, max_length=100)]] = Field(
+        min_length=1, max_length=50
+    )
+
+    @field_validator("transaction_ids")
+    @classmethod
+    def transaction_ids_must_be_unique(cls, values: list[str]) -> list[str]:
+        cleaned = [value.strip() for value in values]
+        if any(not value for value in cleaned):
+            raise ValueError("transaction IDs cannot be blank")
+        if len(cleaned) != len(set(cleaned)):
+            raise ValueError("transaction IDs must not contain duplicates")
+        return cleaned
+
+
+class EvidenceResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    description: str
+    source: str
+    transaction_ids: tuple[str, ...]
+
+
+class InvestigationResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    investigation_id: str
+    created_at: datetime
+    summary: str
+    observed_facts: list[EvidenceResponse]
+    detected_patterns: list[str]
+    likely_explanation: str | None
+    confidence: float | None
+    suggested_next_steps: list[str]
+    missing_evidence: list[str]
 
 
 def load_transactions(path: Path = DATA_PATH) -> dict[str, Transaction]:
@@ -97,12 +142,13 @@ def load_transactions(path: Path = DATA_PATH) -> dict[str, Transaction]:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     app.state.transactions = load_transactions()
+    app.state.investigations = {}
     yield
 
 
 app = FastAPI(
     title="AI Payment Investigation Assistant",
-    description="Explore synthetic payment transactions for investigation practice.",
+    description="Explore synthetic payment transactions and draft evidence-led cases.",
     version="0.1.0",
     lifespan=lifespan,
 )
@@ -113,6 +159,7 @@ def health(request: Request) -> HealthResponse:
     return HealthResponse(
         status="ok",
         transaction_count=len(request.app.state.transactions),
+        investigation_count=len(request.app.state.investigations),
     )
 
 
@@ -155,3 +202,60 @@ def reload_transactions(request: Request, response: Response) -> ReloadResponse:
     request.app.state.transactions = records
     response.status_code = status.HTTP_200_OK
     return ReloadResponse(loaded=len(records), source=DATA_PATH.name)
+
+
+@app.post(
+    "/investigations",
+    response_model=InvestigationResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_investigation(
+    request: Request, payload: InvestigationRequest
+) -> InvestigationResponse:
+    transactions = request.app.state.transactions
+    missing_ids = [
+        transaction_id
+        for transaction_id in payload.transaction_ids
+        if transaction_id not in transactions
+    ]
+    if missing_ids:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"message": "Some transaction IDs were not found", "ids": missing_ids},
+        )
+
+    selected = [transactions[item] for item in payload.transaction_ids]
+    evidence = tuple(
+        Evidence(
+            description=(
+                f"Status is {transaction.status.value}"
+                + (f"; error code is {transaction.error_code}" if transaction.error_code else "")
+                + f"; processor is {transaction.processor}."
+            ),
+            source="synthetic transaction record",
+            transaction_ids=(transaction.transaction_id,),
+        )
+        for transaction in selected
+    )
+    report = InvestigationReport(
+        investigation_id=f"inv_{uuid4().hex[:12]}",
+        summary=(
+            f"Draft investigation based on {len(selected)} synthetic transaction(s). "
+            "No root cause has been inferred."
+        ),
+        observed_facts=evidence,
+        missing_evidence=("Failure-pattern analysis has not run yet.",),
+    )
+    request.app.state.investigations[report.investigation_id] = report
+    return InvestigationResponse.model_validate(report)
+
+
+@app.get("/investigations/{investigation_id}", response_model=InvestigationResponse)
+def get_investigation(request: Request, investigation_id: str) -> InvestigationResponse:
+    report = request.app.state.investigations.get(investigation_id)
+    if report is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Investigation '{investigation_id}' was not found",
+        )
+    return InvestigationResponse.model_validate(report)

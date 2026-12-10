@@ -95,3 +95,16 @@ To run it in Docker instead, rebuild and start the app and database services:
 docker compose up --build
 ```
 
+## Draft an investigation through the API
+
+`POST /investigations` accepts one to 50 transaction IDs and creates an in-memory draft with facts read directly from those transaction records. Duplicate IDs and malformed requests return validation errors; unknown transaction IDs return 404. `GET /investigations/{investigation_id}` retrieves a draft while the API process is running. These drafts are not persisted yet, and no root cause is inferred at this stage.
+
+Example request in PowerShell:
+
+```powershell
+$body = @{ transaction_ids = @("txn_synth_001", "txn_synth_007") } | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:8000/investigations" -ContentType "application/json" -Body $body
+```
+
+Use `/docs` to inspect request schemas and try invalid or missing IDs to see the API errors.
+
