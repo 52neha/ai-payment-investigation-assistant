@@ -94,3 +94,4 @@ To run it in Docker instead, rebuild and start the app and database services:
 ```powershell
 docker compose up --build
 ```
+
