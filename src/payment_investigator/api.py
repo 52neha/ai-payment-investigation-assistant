@@ -11,6 +11,7 @@ from uuid import uuid4
 from fastapi import FastAPI, HTTPException, Query, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from payment_investigator.patterns import detect_patterns
 from payment_investigator.models import (
     Evidence,
     InvestigationReport,
@@ -39,6 +40,7 @@ class TransactionResponse(BaseModel):
     processor: str
     attempt_number: int
     error_code: str | None
+    payment_reference: str | None
 
 
 class HealthResponse(BaseModel):
@@ -125,6 +127,7 @@ def load_transactions(path: Path = DATA_PATH) -> dict[str, Transaction]:
                     processor=row["processor"].strip(),
                     attempt_number=int(row["attempt_number"]),
                     error_code=row["error_code"].strip() or None,
+                    payment_reference=(row.get("payment_reference", "" ).strip() or None),
                 )
             except (AttributeError, KeyError, TypeError, ValueError) as exc:
                 raise ValueError(f"Invalid transaction on CSV line {line_number}: {exc}") from exc
@@ -244,7 +247,9 @@ def create_investigation(
             "No root cause has been inferred."
         ),
         observed_facts=evidence,
-        missing_evidence=("Failure-pattern analysis has not run yet.",),
+        detected_patterns=tuple(detect_patterns(selected)),
+        missing_evidence=("Pattern findings are heuristic; verify them against processor records.",),
+        suggested_next_steps=("Review possible duplicates against processor settlement data.",),
     )
     request.app.state.investigations[report.investigation_id] = report
     return InvestigationResponse.model_validate(report)
@@ -259,3 +264,5 @@ def get_investigation(request: Request, investigation_id: str) -> InvestigationR
             detail=f"Investigation '{investigation_id}' was not found",
         )
     return InvestigationResponse.model_validate(report)
+
+

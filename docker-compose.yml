@@ -24,6 +24,7 @@ services:
     volumes:
       - payment_postgres_data:/var/lib/postgresql/data
       - ./migrations/001_initial_schema.sql:/docker-entrypoint-initdb.d/001_initial_schema.sql:ro
+      - ./migrations/002_payment_reference.sql:/docker-entrypoint-initdb.d/002_payment_reference.sql:ro
       - ./data/synthetic:/seed:ro
       - ./scripts:/scripts:ro
     healthcheck:
@@ -34,4 +35,5 @@ services:
 
 volumes:
   payment_postgres_data:
+
 

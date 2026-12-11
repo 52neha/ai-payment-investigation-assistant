@@ -13,13 +13,18 @@ SEED = 17
 OUTPUT_PATH = Path(__file__).resolve().parents[2] / "data" / "synthetic" / "transactions.csv"
 
 
+def round_amount(rng: random.Random) -> Decimal:
+    """Return a two-decimal synthetic amount without floating point math."""
+    return Decimal(rng.randrange(500, 25001)) / Decimal("100")
+
+
 def build_transactions(seed: int = SEED) -> list[Transaction]:
-    """Create baseline traffic plus obvious synthetic failure scenarios."""
+    """Create baseline traffic plus synthetic retry, duplicate, and timeout scenarios."""
     rng = random.Random(seed)
     start = datetime(2026, 1, 15, 9, 0, tzinfo=timezone.utc)
     transactions: list[Transaction] = []
 
-    # Ordinary baseline traffic, with a small number of isolated failures.
+    # Ordinary baseline traffic, with a small number of isolated declines.
     for index in range(1, 31):
         failed = index in {7, 19, 26}
         transactions.append(
@@ -32,6 +37,7 @@ def build_transactions(seed: int = SEED) -> list[Transaction]:
                 payment_method=rng.choice(["synthetic_card", "synthetic_wallet"]),
                 processor=rng.choice(["processor_alpha", "processor_beta"]),
                 error_code="do_not_honor" if failed else None,
+                payment_reference=f"pay_synth_{index:03d}",
             )
         )
 
@@ -48,10 +54,11 @@ def build_transactions(seed: int = SEED) -> list[Transaction]:
                 payment_method="synthetic_card",
                 processor="processor_alpha",
                 error_code="processor_timeout",
+                payment_reference=f"pay_synth_timeout_{offset + 1:02d}",
             )
         )
 
-    # Repeated attempts for one synthetic payment reference (not a real card ID).
+    # Three attempts linked to one synthetic payment reference.
     retry_time = start + timedelta(hours=3)
     for attempt in range(1, 4):
         transactions.append(
@@ -65,15 +72,27 @@ def build_transactions(seed: int = SEED) -> list[Transaction]:
                 processor="processor_beta",
                 attempt_number=attempt,
                 error_code="issuer_unavailable" if attempt < 3 else None,
+                payment_reference="pay_synth_retry_001",
+            )
+        )
+
+    # Two successes with one reference and amount, flagged for analyst review.
+    duplicate_time = start + timedelta(hours=4)
+    for suffix, minute in (("a", 0), ("b", 1)):
+        transactions.append(
+            Transaction(
+                transaction_id=f"txn_synth_duplicate_{suffix}",
+                created_at=duplicate_time + timedelta(minutes=minute),
+                amount=Decimal("19.99"),
+                currency="USD",
+                status=PaymentStatus.SUCCEEDED,
+                payment_method="synthetic_wallet",
+                processor="processor_beta",
+                payment_reference="pay_synth_duplicate_001",
             )
         )
 
     return sorted(transactions, key=lambda transaction: transaction.created_at)
-
-
-def round_amount(rng: random.Random):
-    """Return a two-decimal synthetic amount without floating point math."""
-    return Decimal(rng.randrange(500, 25001)) / Decimal("100")
 
 
 def write_transactions(
@@ -91,6 +110,7 @@ def write_transactions(
         "processor",
         "attempt_number",
         "error_code",
+        "payment_reference",
     ]
     with output_path.open("w", newline="", encoding="utf-8") as csv_file:
         writer = csv.DictWriter(csv_file, fieldnames=fieldnames)
@@ -107,6 +127,7 @@ def write_transactions(
                     "processor": transaction.processor,
                     "attempt_number": transaction.attempt_number,
                     "error_code": transaction.error_code or "",
+                    "payment_reference": transaction.payment_reference or "",
                 }
             )
     return output_path
@@ -120,5 +141,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-
-

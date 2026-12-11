@@ -25,6 +25,7 @@ class Transaction:
     processor: str
     attempt_number: int = 1
     error_code: str | None = None
+    payment_reference: str | None = None
 
     def __post_init__(self) -> None:
         if not self.transaction_id.strip():
@@ -37,6 +38,8 @@ class Transaction:
             raise ValueError("attempt_number must be at least 1")
         if self.status == PaymentStatus.FAILED and not self.error_code:
             raise ValueError("failed transactions must include an error_code")
+        if self.payment_reference is not None and not self.payment_reference.strip():
+            raise ValueError("payment_reference cannot be blank when provided")
 
 
 @dataclass(frozen=True, slots=True)

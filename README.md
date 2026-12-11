@@ -108,3 +108,21 @@ Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:8000/investigations" -Cont
 
 Use `/docs` to inspect request schemas and try invalid or missing IDs to see the API errors.
 
+
+## Detect payment failure patterns
+
+Day 10 adds deterministic checks for repeated attempts sharing a synthetic payment reference, possible duplicate successes, and processor/error bursts within a 15-minute window. Findings are review candidates, not confirmed duplicate charges or root causes. The generator now creates 43 rows, including one retry sequence, one possible duplicate-success pair, and a timeout burst.
+
+Regenerate the CSV, then restart the local API so it reloads the records:
+
+```powershell
+$env:PYTHONPATH = "$PWD\src"
+python -m payment_investigator.generate_data
+```
+
+The database migration adds the optional payment reference. For a new Docker volume it runs at initialization; if your PostgreSQL volume already exists, apply it once with:
+
+```powershell
+docker compose exec -T postgres psql -U payment_app -d payment_investigator -f /docker-entrypoint-initdb.d/002_payment_reference.sql
+```
+
