@@ -126,3 +126,15 @@ The database migration adds the optional payment reference. For a new Docker vol
 docker compose exec -T postgres psql -U payment_app -d payment_investigator -f /docker-entrypoint-initdb.d/002_payment_reference.sql
 ```
 
+
+## Search synthetic operational procedures
+
+Day 11 adds four synthetic runbooks and an in-memory TF-IDF vector search. This local baseline uses sparse word vectors and cosine similarity; it is useful for learning ranking but is not a semantic embedding model.
+
+```powershell
+$env:PYTHONPATH = "$PWD\src"
+python -m payment_investigator.retrieval processor timeout spike
+python -m payment_investigator.retrieval duplicate successful payment --top-k 2
+```
+
+Each result includes a procedure ID, title, source file, similarity score, and text to support later citations. Azure OpenAI embeddings can replace this lexical baseline after you have credentials configured.
