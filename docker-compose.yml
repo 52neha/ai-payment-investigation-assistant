@@ -10,9 +10,11 @@ services:
       DATABASE_HOST: postgres
       DATABASE_PORT: 5432
       DATABASE_NAME: ${POSTGRES_DB:-payment_investigator}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-payment_app}:${POSTGRES_PASSWORD:-local_dev_only}@postgres:5432/${POSTGRES_DB:-payment_investigator}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-sentence-transformers/all-MiniLM-L6-v2}
 
   postgres:
-    image: postgres:16-alpine
+    image: pgvector/pgvector:pg16-trixie
     container_name: payment-investigator-postgres
     restart: unless-stopped
     environment:
@@ -25,6 +27,8 @@ services:
       - payment_postgres_data:/var/lib/postgresql/data
       - ./migrations/001_initial_schema.sql:/docker-entrypoint-initdb.d/001_initial_schema.sql:ro
       - ./migrations/002_payment_reference.sql:/docker-entrypoint-initdb.d/002_payment_reference.sql:ro
+      - ./migrations/003_procedure_embeddings.sql:/docker-entrypoint-initdb.d/003_procedure_embeddings.sql:ro
+      - ./migrations/004_local_embedding_dimensions.sql:/docker-entrypoint-initdb.d/004_local_embedding_dimensions.sql:ro
       - ./data/synthetic:/seed:ro
       - ./scripts:/scripts:ro
     healthcheck:
@@ -35,5 +39,7 @@ services:
 
 volumes:
   payment_postgres_data:
+
+
 
 
