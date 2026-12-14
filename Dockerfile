@@ -2,10 +2,11 @@ FROM python:3.13-slim
 
 WORKDIR /app
 
-RUN pip install --no-cache-dir "pandas>=2.2,<3" "fastapi[standard]"
+RUN pip install --no-cache-dir "pandas>=2.2,<3" "fastapi[standard]" sentence-transformers "psycopg[binary]" pgvector python-dotenv
 
 COPY src/ /app/src/
 COPY data/synthetic/ /app/data/synthetic/
+COPY data/procedures/ /app/data/procedures/
 
 ENV PYTHONPATH=/app/src
 EXPOSE 8000
