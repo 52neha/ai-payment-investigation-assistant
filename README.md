@@ -138,3 +138,35 @@ python -m payment_investigator.retrieval duplicate successful payment --top-k 2
 ```
 
 Each result includes a procedure ID, title, source file, similarity score, and text to support later citations. Azure OpenAI embeddings can replace this lexical baseline after you have credentials configured.
+
+## Store local embeddings in pgvector
+
+Day 12 uses the `sentence-transformers/all-MiniLM-L6-v2` model locally to embed synthetic procedure chunks and store them in PostgreSQL with pgvector. The model produces 384-dimensional vectors; the database orders matches by cosine distance. The model files download from Hugging Face on first use and run on CPU. No Azure credentials or API charges are needed.
+
+1. Start the pgvector-enabled database. If this project already has a `.env`, keep it and add `EMBEDDING_MODEL=sentence-transformers/all-MiniLM-L6-v2`; do not overwrite it. Otherwise copy the example:
+
+```powershell
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+docker compose up -d postgres
+```
+
+2. For an existing database, apply the migrations if they have not run. Migration 004 resets only derived embedding vectors so they can be rebuilt at 384 dimensions:
+
+```powershell
+docker compose exec -T postgres psql -U payment_app -d payment_investigator -f /docker-entrypoint-initdb.d/003_procedure_embeddings.sql
+docker compose exec -T postgres psql -U payment_app -d payment_investigator -f /docker-entrypoint-initdb.d/004_local_embedding_dimensions.sql
+```
+
+A fresh volume runs migrations 001–004 on first initialization.
+
+3. Install dependencies, create the embeddings, and search:
+
+```powershell
+python -m pip install -e .
+$env:PYTHONPATH = "$PWD\src"
+python -m payment_investigator.vector_store ingest
+python -m payment_investigator.vector_store search processor timeout spike
+```
+
+The first run downloads the local model. Later runs use the cached model. Keep `.env` out of Git.
+
