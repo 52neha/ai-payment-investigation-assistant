@@ -9,7 +9,9 @@ from typing import Annotated
 from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, Query, Request, Response, status
+from psycopg import Error as PsycopgError
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+from payment_investigator.rag import compose_grounded_answer
 
 from payment_investigator.patterns import detect_patterns
 from payment_investigator.models import (
@@ -69,6 +71,31 @@ class InvestigationRequest(BaseModel):
             raise ValueError("transaction IDs must not contain duplicates")
         return cleaned
 
+
+
+class InvestigationAnswerRequest(BaseModel):
+    question: str = Field(
+        default="What operational guidance applies to this incident?",
+        min_length=3,
+        max_length=500,
+    )
+    top_k: int = Field(default=3, ge=1, le=10)
+
+
+class ProcedureCitationResponse(BaseModel):
+    procedure_id: str
+    title: str
+    source: str
+    chunk_id: str
+    similarity: float
+    excerpt: str
+
+
+class InvestigationAnswerResponse(BaseModel):
+    investigation_id: str
+    answer: str
+    transaction_citations: list[str]
+    procedure_citations: list[ProcedureCitationResponse]
 
 class EvidenceResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -265,4 +292,43 @@ def get_investigation(request: Request, investigation_id: str) -> InvestigationR
         )
     return InvestigationResponse.model_validate(report)
 
+
+
+@app.post(
+    "/investigations/{investigation_id}/answer",
+    response_model=InvestigationAnswerResponse,
+)
+def answer_investigation(
+    request: Request,
+    investigation_id: str,
+    payload: InvestigationAnswerRequest,
+) -> InvestigationAnswerResponse:
+    report = request.app.state.investigations.get(investigation_id)
+    if report is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Investigation '{investigation_id}' was not found",
+        )
+    try:
+        answer, transaction_citations, procedure_citations = compose_grounded_answer(
+            report,
+            request.app.state.transactions,
+            payload.question,
+            top_k=payload.top_k,
+        )
+    except (PsycopgError, RuntimeError, OSError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=(
+                "Procedure retrieval is unavailable. Start PostgreSQL, apply the vector "
+                "migrations, and ingest the procedure documents first."
+            ),
+        ) from exc
+
+    return InvestigationAnswerResponse(
+        investigation_id=investigation_id,
+        answer=answer,
+        transaction_citations=transaction_citations,
+        procedure_citations=procedure_citations,
+    )
 
