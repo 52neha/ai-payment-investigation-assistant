@@ -170,3 +170,18 @@ python -m payment_investigator.vector_store search processor timeout spike
 
 The first run downloads the local model. Later runs use the cached model. Keep `.env` out of Git.
 
+
+## Generate a cited investigation summary
+
+After the local procedure chunks have been embedded in pgvector, create an investigation with `POST /investigations`, then request a retrieval-augmented evidence summary with `POST /investigations/{investigation_id}/answer`.
+
+Example request body:
+
+```json
+{
+  "question": "What should we check for this processor timeout burst?",
+  "top_k": 3
+}
+```
+
+The response cites transaction IDs as `[T:transaction_id]` and retrieved runbook chunks as `[P:procedure_id/chunk_id; source: file]`. This version composes the answer deterministically from source records and procedure text. It does not claim a confirmed root cause or call an LLM; the structure is ready for a model-backed generator later.
