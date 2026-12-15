@@ -3,6 +3,7 @@
 import argparse
 import os
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 
 import psycopg
@@ -54,6 +55,7 @@ def chunk_procedure(procedure: Procedure) -> list[ProcedureChunk]:
     return chunks
 
 
+@lru_cache(maxsize=1)
 def load_embedding_model() -> tuple[SentenceTransformer, str]:
     """Load the local sentence embedding model, downloading it on first use."""
     load_dotenv()
@@ -193,3 +195,5 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
+
