@@ -185,3 +185,17 @@ Example request body:
 ```
 
 The response cites transaction IDs as `[T:transaction_id]` and retrieved runbook chunks as `[P:procedure_id/chunk_id; source: file]`. This version composes the answer deterministically from source records and procedure text. It does not claim a confirmed root cause or call an LLM; the structure is ready for a model-backed generator later.
+
+## Compare procedure retrieval strategies
+
+Day 14 compares the local TF-IDF lexical baseline, pgvector semantic search, and hybrid search using reciprocal rank fusion (RRF). RRF combines rankings without comparing the raw score scales from the two retrieval methods.
+
+After PostgreSQL is running, dependencies are installed, and procedures have been embedded, run:
+
+```powershell
+$env:PYTHONPATH = "$PWD\src"
+python -m payment_investigator.compare_search processor timeout spike
+python -m payment_investigator.compare_search duplicate successful payment --top-k 2
+```
+
+Compare which procedure appears near the top for each method. Lexical TF-IDF tends to favor shared terms; semantic search uses local sentence embeddings; RRF can prioritize procedures that rank well in both lists. Scores are relative to each method and are not calibrated confidence values.
