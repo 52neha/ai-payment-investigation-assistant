@@ -20,6 +20,7 @@ from payment_investigator.models import (
     PaymentStatus,
     Transaction,
 )
+from payment_investigator.workflow import run_investigation
 
 
 DATA_PATH = (
@@ -96,6 +97,31 @@ class InvestigationAnswerResponse(BaseModel):
     answer: str
     transaction_citations: list[str]
     procedure_citations: list[ProcedureCitationResponse]
+
+
+class InvestigationWorkflowRequest(InvestigationRequest):
+    question: str = Field(
+        default="What operational guidance applies to this incident?",
+        min_length=3,
+        max_length=500,
+    )
+    top_k: int = Field(default=3, ge=1, le=10)
+
+
+class WorkflowProcedureCitationResponse(BaseModel):
+    procedure_id: str
+    title: str
+    source: str
+    chunk_id: str
+    retrieval_score: float
+    excerpt: str
+
+
+class InvestigationWorkflowResponse(BaseModel):
+    investigation_id: str
+    answer: str
+    transaction_citations: list[str]
+    procedure_citations: list[WorkflowProcedureCitationResponse]
 
 class EvidenceResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -330,5 +356,52 @@ def answer_investigation(
         answer=answer,
         transaction_citations=transaction_citations,
         procedure_citations=procedure_citations,
+    )
+
+
+@app.post(
+    "/investigations/workflow",
+    response_model=InvestigationWorkflowResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def run_investigation_workflow(
+    request: Request,
+    payload: InvestigationWorkflowRequest,
+) -> InvestigationWorkflowResponse:
+    try:
+        state = run_investigation(
+            transaction_ids=payload.transaction_ids,
+            transactions=request.app.state.transactions,
+            question=payload.question,
+            top_k=payload.top_k,
+        )
+    except LookupError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except (PsycopgError, RuntimeError, OSError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=(
+                "Procedure retrieval is unavailable. Start PostgreSQL, apply the vector "
+                "migrations, and ingest the procedure documents first."
+            ),
+        ) from exc
+
+    report = state["report"]
+    request.app.state.investigations[report.investigation_id] = report
+    return InvestigationWorkflowResponse(
+        investigation_id=report.investigation_id,
+        answer=state["answer"],
+        transaction_citations=state["transaction_citations"],
+        procedure_citations=[
+            WorkflowProcedureCitationResponse(
+                procedure_id=item["procedure_id"],
+                title=item["title"],
+                source=item["source"],
+                chunk_id=item["chunk_id"],
+                retrieval_score=item["similarity"],
+                excerpt=item["excerpt"],
+            )
+            for item in state["procedure_citations"]
+        ],
     )
 
