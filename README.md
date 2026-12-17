@@ -199,3 +199,32 @@ python -m payment_investigator.compare_search duplicate successful payment --top
 ```
 
 Compare which procedure appears near the top for each method. Lexical TF-IDF tends to favor shared terms; semantic search uses local sentence embeddings; RRF can prioritize procedures that rank well in both lists. Scores are relative to each method and are not calibrated confidence values.
+
+## Orchestrate an investigation with LangGraph
+
+Day 15 adds a deterministic LangGraph workflow with four steps: validate and load the requested transactions, detect configured patterns, retrieve runbooks with hybrid search, then compose a cited evidence summary. It uses no LLM and needs no Azure credentials. The hybrid retrieval stage still needs PostgreSQL/pgvector populated with local procedure embeddings.
+
+Install the new dependency and start the API:
+
+```powershell
+python -m pip install -e .
+$env:PYTHONPATH = "$PWD\src"
+uvicorn payment_investigator.api:app --reload
+```
+
+Send a workflow request from another PowerShell window:
+
+```powershell
+$body = @{
+  transaction_ids = @("txn_synth_timeout_01", "txn_synth_timeout_02", "txn_synth_timeout_03")
+  question = "What should we check for this processor timeout burst?"
+  top_k = 3
+} | ConvertTo-Json
+
+Invoke-RestMethod -Method Post `
+  -Uri http://127.0.0.1:8000/investigations/workflow `
+  -ContentType "application/json" `
+  -Body $body
+```
+
+The response includes an investigation ID, transaction citations (`[T:...]`), and runbook citations (`[P:...]`). Fetch the saved investigation through `GET /investigations/{investigation_id}`. Workflow `retrieval_score` is an RRF ranking score, not a probability or confidence estimate. Missing transaction IDs return 404; unavailable procedure retrieval returns 503 with setup guidance.
