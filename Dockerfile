@@ -2,7 +2,7 @@ FROM python:3.13-slim
 
 WORKDIR /app
 
-RUN pip install --no-cache-dir "pandas>=2.2,<3" "fastapi[standard]" sentence-transformers "psycopg[binary]" pgvector python-dotenv
+RUN pip install --no-cache-dir "pandas>=2.2,<3" "fastapi[standard]" sentence-transformers "psycopg[binary]" pgvector python-dotenv "langgraph>=0.2,<2"
 
 COPY src/ /app/src/
 COPY data/synthetic/ /app/data/synthetic/
