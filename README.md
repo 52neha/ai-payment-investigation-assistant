@@ -228,3 +228,20 @@ Invoke-RestMethod -Method Post `
 ```
 
 The response includes an investigation ID, transaction citations (`[T:...]`), and runbook citations (`[P:...]`). Fetch the saved investigation through `GET /investigations/{investigation_id}`. Workflow `retrieval_score` is an RRF ranking score, not a probability or confidence estimate. Missing transaction IDs return 404; unavailable procedure retrieval returns 503 with setup guidance.
+
+
+## Day 16: Retrieval Evaluation
+
+Evaluate lexical, semantic, and hybrid procedure retrieval
+using labeled synthetic queries.
+
+Run:
+
+    python -m payment_investigator.evaluate_search
+
+Metrics:
+- Precision@k
+- Recall@k
+- Average retrieval latency
+
+The initial dataset contains three example queries.
