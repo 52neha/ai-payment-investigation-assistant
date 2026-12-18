@@ -1,0 +1,14 @@
+[
+  {
+    "query": "Processor timeout spike",
+    "relevant_ids": ["PROC-PAY-001"]
+  },
+  {
+    "query": "Issuer unavailable retry failures",
+    "relevant_ids": ["PROC-PAY-002"]
+  },
+  {
+    "query": "Do not honor issuer decline",
+    "relevant_ids": ["PROC-PAY-004"]
+  }
+]
