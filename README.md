@@ -245,3 +245,18 @@ Metrics:
 - Average retrieval latency
 
 The initial dataset contains three example queries.
+
+## Day 18: Investigation Dashboard
+
+The Streamlit investigation dashboard lets users select synthetic
+payment failures and run the LangGraph investigation workflow.
+
+It displays:
+- Failed transactions
+- Investigation summaries
+- Transaction citations
+- Retrieved procedure guidance
+
+Run FastAPI and then launch:
+
+    python -m streamlit run investigation_dashboard.py
