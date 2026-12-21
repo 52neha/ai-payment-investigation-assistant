@@ -13,6 +13,13 @@ from psycopg import Error as PsycopgError
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from payment_investigator.rag import compose_grounded_answer
 
+from payment_investigator.investigation_store import (
+    save_investigation,
+    load_investigation,
+    list_investigations,
+    count_investigations,
+)
+
 from payment_investigator.patterns import detect_patterns
 from payment_investigator.models import (
     Evidence,
@@ -198,7 +205,6 @@ def load_transactions(path: Path = DATA_PATH) -> dict[str, Transaction]:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     app.state.transactions = load_transactions()
-    app.state.investigations = {}
     yield
 
 
@@ -215,7 +221,7 @@ def health(request: Request) -> HealthResponse:
     return HealthResponse(
         status="ok",
         transaction_count=len(request.app.state.transactions),
-        investigation_count=len(request.app.state.investigations),
+        investigation_count=count_investigations(),
     )
 
 
@@ -304,13 +310,14 @@ def create_investigation(
         missing_evidence=("Pattern findings are heuristic; verify them against processor records.",),
         suggested_next_steps=("Review possible duplicates against processor settlement data.",),
     )
-    request.app.state.investigations[report.investigation_id] = report
+    save_investigation(report)
     return InvestigationResponse.model_validate(report)
 
 
 @app.get("/investigations/{investigation_id}", response_model=InvestigationResponse)
 def get_investigation(request: Request, investigation_id: str) -> InvestigationResponse:
-    report = request.app.state.investigations.get(investigation_id)
+    entry = load_investigation(investigation_id)
+    report = entry[0] if entry else None
     if report is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -329,7 +336,8 @@ def answer_investigation(
     investigation_id: str,
     payload: InvestigationAnswerRequest,
 ) -> InvestigationAnswerResponse:
-    report = request.app.state.investigations.get(investigation_id)
+    entry = load_investigation(investigation_id)
+    report = entry[0] if entry else None
     if report is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -351,12 +359,14 @@ def answer_investigation(
             ),
         ) from exc
 
-    return InvestigationAnswerResponse(
+    response = InvestigationAnswerResponse(
         investigation_id=investigation_id,
         answer=answer,
         transaction_citations=transaction_citations,
         procedure_citations=procedure_citations,
     )
+    save_investigation(report, response.model_dump(mode="json"))
+    return response
 
 
 @app.post(
@@ -387,8 +397,7 @@ def run_investigation_workflow(
         ) from exc
 
     report = state["report"]
-    request.app.state.investigations[report.investigation_id] = report
-    return InvestigationWorkflowResponse(
+    response = InvestigationWorkflowResponse(
         investigation_id=report.investigation_id,
         answer=state["answer"],
         transaction_citations=state["transaction_citations"],
@@ -404,4 +413,23 @@ def run_investigation_workflow(
             for item in state["procedure_citations"]
         ],
     )
+    save_investigation(report, response.model_dump(mode="json"))
+    return response
 
+
+
+@app.get("/investigation-history")
+def investigation_history():
+    return list_investigations()
+
+
+@app.get("/investigation-history/{investigation_id}")
+def investigation_history_detail(investigation_id: str):
+    entry = load_investigation(investigation_id)
+    if entry is None:
+        raise HTTPException(status_code=404, detail="Investigation not found")
+    report, answer_payload = entry
+    return {
+        "report": InvestigationResponse.model_validate(report).model_dump(mode="json"),
+        "answer": answer_payload,
+    }
