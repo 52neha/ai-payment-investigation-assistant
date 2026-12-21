@@ -21,16 +21,20 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-payment_investigator}
       POSTGRES_USER: ${POSTGRES_USER:-payment_app}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local_dev_only}
+
     ports:
       - "${POSTGRES_PORT:-5433}:5432"
+
     volumes:
       - payment_postgres_data:/var/lib/postgresql/data
       - ./migrations/001_initial_schema.sql:/docker-entrypoint-initdb.d/001_initial_schema.sql:ro
       - ./migrations/002_payment_reference.sql:/docker-entrypoint-initdb.d/002_payment_reference.sql:ro
       - ./migrations/003_procedure_embeddings.sql:/docker-entrypoint-initdb.d/003_procedure_embeddings.sql:ro
       - ./migrations/004_local_embedding_dimensions.sql:/docker-entrypoint-initdb.d/004_local_embedding_dimensions.sql:ro
+      - ./migrations/005_investigation_history.sql:/docker-entrypoint-initdb.d/005_investigation_history.sql:ro
       - ./data/synthetic:/seed:ro
       - ./scripts:/scripts:ro
+
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-payment_app} -d ${POSTGRES_DB:-payment_investigator}"]
       interval: 5s
