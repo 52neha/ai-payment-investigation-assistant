@@ -42,3 +42,10 @@ def run_workflow(transaction_ids, question, top_k=3):
             "top_k": top_k,
         },
     )
+
+def get_history():
+    return request_json("/investigation-history")
+
+
+def get_history_entry(investigation_id):
+    return request_json(f"/investigation-history/{investigation_id}")

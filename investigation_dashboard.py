@@ -4,6 +4,8 @@ import streamlit as st
 
 from payment_investigator.dashboard_client import (
     get_failed_transactions,
+    get_history,
+    get_history_entry,
     run_workflow,
 )
 
@@ -82,3 +84,26 @@ if "investigation_result" in st.session_state:
             st.write("Procedure ID:", citation["procedure_id"])
             st.write("Source:", citation["source"])
             st.write(citation["excerpt"])
+
+st.subheader("Investigation history")
+
+try:
+    history = get_history()
+
+    if not history:
+        st.info("No saved investigations yet.")
+    else:
+        ids = [item["investigation_id"] for item in history]
+        selected = st.selectbox("Saved investigation", ids)
+
+        if st.button("Open investigation"):
+            entry = get_history_entry(selected)
+            if entry["answer"]:
+                st.text(entry["answer"]["answer"])
+                st.json(entry["answer"]["procedure_citations"])
+            else:
+                st.write(entry["report"]["summary"])
+                st.json(entry["report"]["observed_facts"])
+
+except RuntimeError as exc:
+    st.error(str(exc))
