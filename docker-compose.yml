@@ -32,6 +32,7 @@ services:
       - ./migrations/003_procedure_embeddings.sql:/docker-entrypoint-initdb.d/003_procedure_embeddings.sql:ro
       - ./migrations/004_local_embedding_dimensions.sql:/docker-entrypoint-initdb.d/004_local_embedding_dimensions.sql:ro
       - ./migrations/005_investigation_history.sql:/docker-entrypoint-initdb.d/005_investigation_history.sql:ro
+      - ./migrations/006_investigation_review.sql:/docker-entrypoint-initdb.d/006_investigation_review.sql:ro
       - ./data/synthetic:/seed:ro
       - ./scripts:/scripts:ro
 

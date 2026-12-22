@@ -69,7 +69,7 @@ def list_investigations():
     with psycopg.connect(database_url(), row_factory=dict_row) as connection:
         return connection.execute(
             """
-            SELECT investigation_id, created_at, summary
+            SELECT investigation_id, created_at, summary, status
             FROM investigations
             ORDER BY created_at DESC
             LIMIT 100
@@ -79,3 +79,40 @@ def list_investigations():
 def count_investigations():
     with psycopg.connect(database_url()) as connection:
         return connection.execute("SELECT COUNT(*) FROM investigations").fetchone()[0]
+
+def get_review(investigation_id):
+    with psycopg.connect(database_url(), row_factory=dict_row) as connection:
+        return connection.execute(
+            """
+            SELECT investigation_id, status, review_note, reviewed_at
+            FROM investigations WHERE investigation_id = %s
+            """,
+            (investigation_id,),
+        ).fetchone()
+
+
+def update_review(investigation_id, status, note):
+    allowed = {
+        "draft": {"awaiting_review"},
+        "awaiting_review": {"confirmed", "dismissed"},
+    }
+    with psycopg.connect(database_url(), row_factory=dict_row) as connection:
+        row = connection.execute(
+            "SELECT status FROM investigations WHERE investigation_id = %s FOR UPDATE",
+            (investigation_id,),
+        ).fetchone()
+        if row is None:
+            raise LookupError(investigation_id)
+        if status not in allowed.get(row["status"], set()):
+            raise ValueError("This status change is not allowed.")
+        return connection.execute(
+            """
+            UPDATE investigations
+            SET status = %s, review_note = %s,
+                reviewed_at = CASE WHEN %s IN ('confirmed', 'dismissed')
+                                   THEN NOW() ELSE NULL END
+            WHERE investigation_id = %s
+            RETURNING investigation_id, status, review_note, reviewed_at
+            """,
+            (status, note, status, investigation_id),
+        ).fetchone()

@@ -1,0 +1,3 @@
+ALTER TABLE investigations
+    ADD COLUMN IF NOT EXISTS review_note TEXT NOT NULL DEFAULT '',
+    ADD COLUMN IF NOT EXISTS reviewed_at TIMESTAMPTZ;
