@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, Query, Request, Response, status
@@ -18,6 +18,8 @@ from payment_investigator.investigation_store import (
     load_investigation,
     list_investigations,
     count_investigations,
+    get_review,
+    update_review,
 )
 
 from payment_investigator.patterns import detect_patterns
@@ -433,3 +435,25 @@ def investigation_history_detail(investigation_id: str):
         "report": InvestigationResponse.model_validate(report).model_dump(mode="json"),
         "answer": answer_payload,
     }
+
+class ReviewUpdate(BaseModel):
+    status: Literal["awaiting_review", "confirmed", "dismissed"]
+    note: str = Field(default="", max_length=1000)
+
+
+@app.get("/investigation-history/{investigation_id}/review")
+def read_review(investigation_id: str):
+    review = get_review(investigation_id)
+    if review is None:
+        raise HTTPException(status_code=404, detail="Investigation not found")
+    return review
+
+
+@app.post("/investigation-history/{investigation_id}/review")
+def save_review(investigation_id: str, payload: ReviewUpdate):
+    try:
+        return update_review(investigation_id, payload.status, payload.note)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail="Investigation not found") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
