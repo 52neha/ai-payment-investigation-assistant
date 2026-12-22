@@ -6,6 +6,8 @@ from payment_investigator.dashboard_client import (
     get_failed_transactions,
     get_history,
     get_history_entry,
+    get_review,
+    update_review,
     run_workflow,
 )
 
@@ -89,15 +91,17 @@ st.subheader("Investigation history")
 
 try:
     history = get_history()
-
     if not history:
         st.info("No saved investigations yet.")
     else:
         ids = [item["investigation_id"] for item in history]
         selected = st.selectbox("Saved investigation", ids)
-
         if st.button("Open investigation"):
-            entry = get_history_entry(selected)
+            st.session_state["opened_investigation"] = get_history_entry(selected)
+            st.session_state["opened_investigation_id"] = selected
+
+        if st.session_state.get("opened_investigation_id") == selected:
+            entry = st.session_state["opened_investigation"]
             if entry["answer"]:
                 st.text(entry["answer"]["answer"])
                 st.json(entry["answer"]["procedure_citations"])
@@ -105,5 +109,24 @@ try:
                 st.write(entry["report"]["summary"])
                 st.json(entry["report"]["observed_facts"])
 
+            review = get_review(selected)
+            st.write("Review status", review["status"])
+            if review["review_note"]:
+                st.write("Review note", review["review_note"])
+            if review["reviewed_at"]:
+                st.write("Reviewed at", review["reviewed_at"])
+
+            options = {
+                "draft": ["awaiting_review"],
+                "awaiting_review": ["confirmed", "dismissed"],
+            }.get(review["status"], [])
+            if options:
+                with st.form("review_form"):
+                    next_status = st.selectbox("New status", options)
+                    note = st.text_area("Review note", max_chars=1000)
+                    submitted = st.form_submit_button("Save review")
+                if submitted:
+                    update_review(selected, next_status, note)
+                    st.rerun()
 except RuntimeError as exc:
     st.error(str(exc))

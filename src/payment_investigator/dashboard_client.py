@@ -49,3 +49,14 @@ def get_history():
 
 def get_history_entry(investigation_id):
     return request_json(f"/investigation-history/{investigation_id}")
+
+
+def get_review(investigation_id):
+    return request_json(f"/investigation-history/{investigation_id}/review")
+
+
+def update_review(investigation_id, status, note):
+    return request_json(
+        f"/investigation-history/{investigation_id}/review",
+        {"status": status, "note": note},
+    )
