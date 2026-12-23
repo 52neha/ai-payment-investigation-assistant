@@ -60,3 +60,7 @@ def update_review(investigation_id, status, note):
         f"/investigation-history/{investigation_id}/review",
         {"status": status, "note": note},
     )
+
+
+def get_review_metrics():
+    return request_json("/investigation-metrics")
