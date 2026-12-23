@@ -20,6 +20,7 @@ from payment_investigator.investigation_store import (
     count_investigations,
     get_review,
     update_review,
+    review_metrics,
 )
 
 from payment_investigator.patterns import detect_patterns
@@ -457,3 +458,8 @@ def save_review(investigation_id: str, payload: ReviewUpdate):
         raise HTTPException(status_code=404, detail="Investigation not found") from exc
     except ValueError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.get("/investigation-metrics")
+def investigation_metrics():
+    return review_metrics()

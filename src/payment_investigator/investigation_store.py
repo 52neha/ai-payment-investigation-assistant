@@ -116,3 +116,38 @@ def update_review(investigation_id, status, note):
             """,
             (status, note, status, investigation_id),
         ).fetchone()
+
+
+def review_metrics():
+    with psycopg.connect(database_url(), row_factory=dict_row) as connection:
+        rows = connection.execute(
+            """
+            SELECT status, COUNT(*) AS count
+            FROM investigations GROUP BY status
+            """
+        ).fetchall()
+        duration = connection.execute(
+            """
+            SELECT AVG(EXTRACT(EPOCH FROM (reviewed_at - created_at)) / 3600)
+                AS average_hours
+            FROM investigations
+            WHERE status IN ('confirmed', 'dismissed') AND reviewed_at IS NOT NULL
+            """
+        ).fetchone()["average_hours"]
+        daily = connection.execute(
+            """
+            SELECT (created_at AT TIME ZONE 'UTC')::date AS day, COUNT(*) AS count
+            FROM investigations
+            WHERE created_at >= NOW() - INTERVAL '30 days'
+            GROUP BY day ORDER BY day
+            """
+        ).fetchall()
+
+    counts = dict.fromkeys(("draft", "awaiting_review", "confirmed", "dismissed"), 0)
+    counts.update({row["status"]: row["count"] for row in rows})
+    return {
+        "total": sum(counts.values()),
+        "by_status": counts,
+        "average_hours_to_close": float(duration) if duration is not None else None,
+        "daily": [{"day": row["day"].isoformat(), "count": row["count"]} for row in daily],
+    }
