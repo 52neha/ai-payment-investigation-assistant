@@ -64,3 +64,7 @@ def update_review(investigation_id, status, note):
 
 def get_review_metrics():
     return request_json("/investigation-metrics")
+
+
+def get_all_transactions():
+    return request_json("/transactions?limit=500")
