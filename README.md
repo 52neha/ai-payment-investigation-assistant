@@ -270,3 +270,14 @@ from creation to closure, and daily creation counts for the last 30 days in UTC.
 With PostgreSQL and FastAPI running, launch it in another terminal.
 
     python -m streamlit run review_metrics_dashboard.py
+
+
+## Processor performance dashboard
+
+This dashboard summarizes the synthetic transaction dataset by processor.
+It displays transaction status counts, failure rates, daily failures, and
+failure codes.
+
+With FastAPI running, launch it with:
+
+    python -m streamlit run processor_performance_dashboard.py
