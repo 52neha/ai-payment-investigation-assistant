@@ -260,3 +260,13 @@ It displays:
 Run FastAPI and then launch:
 
     python -m streamlit run investigation_dashboard.py
+
+
+## Investigation review metrics
+
+The review metrics dashboard shows saved investigations by status, average time
+from creation to closure, and daily creation counts for the last 30 days in UTC.
+
+With PostgreSQL and FastAPI running, launch it in another terminal.
+
+    python -m streamlit run review_metrics_dashboard.py
