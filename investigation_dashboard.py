@@ -2,6 +2,8 @@
 
 import streamlit as st
 
+from payment_investigator.report_export import build_csv_export, build_json_export
+
 from payment_investigator.dashboard_client import (
     get_failed_transactions,
     get_history,
@@ -115,6 +117,22 @@ try:
                 st.write("Review note", review["review_note"])
             if review["reviewed_at"]:
                 st.write("Reviewed at", review["reviewed_at"])
+
+            st.subheader("Download investigation")
+            st.download_button(
+                "Download JSON",
+                data=build_json_export(entry, review),
+                file_name=f"{selected}.json",
+                mime="application/json",
+                key=f"download_json_{selected}",
+            )
+            st.download_button(
+                "Download CSV",
+                data=build_csv_export(entry, review),
+                file_name=f"{selected}.csv",
+                mime="text/csv",
+                key=f"download_csv_{selected}",
+            )
 
             options = {
                 "draft": ["awaiting_review"],
