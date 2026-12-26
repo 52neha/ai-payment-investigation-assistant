@@ -1,5 +1,6 @@
 """Interactive payment investigation dashboard."""
 
+import pandas as pd
 import streamlit as st
 
 from payment_investigator.report_export import build_csv_export, build_json_export
@@ -31,15 +32,47 @@ if not transactions:
     st.info("No failed transactions found.")
     st.stop()
 
-st.metric("Failed transactions loaded", len(transactions))
+transaction_df = pd.DataFrame(transactions)
+transaction_df["created_at"] = pd.to_datetime(transaction_df["created_at"], utc=True)
+transaction_df["date"] = transaction_df["created_at"].dt.date
+transaction_df["error_filter"] = transaction_df["error_code"].fillna("Unknown")
+
+st.subheader("Filter failed transactions")
+processor_options = ["All"] + sorted(transaction_df["processor"].dropna().unique())
+error_options = ["All"] + sorted(transaction_df["error_filter"].unique())
+
+filter_col1, filter_col2 = st.columns(2)
+with filter_col1:
+    selected_processor = st.selectbox("Processor", processor_options)
+with filter_col2:
+    selected_error = st.selectbox("Error code", error_options)
+
+start_date = transaction_df["date"].min()
+end_date = transaction_df["date"].max()
+date_range = st.date_input("Date range", value=(start_date, end_date))
+if isinstance(date_range, tuple):
+    range_start = date_range[0] or start_date
+    range_end = date_range[1] or end_date
+else:
+    range_start = range_end = date_range
+
+filtered_df = transaction_df
+if selected_processor != "All":
+    filtered_df = filtered_df[filtered_df["processor"] == selected_processor]
+if selected_error != "All":
+    filtered_df = filtered_df[filtered_df["error_filter"] == selected_error]
+filtered_df = filtered_df[
+    filtered_df["date"].between(range_start, range_end)
+]
+
+filtered_transactions = filtered_df.drop(columns=["date", "error_filter"])
+st.metric("Failed transactions matching filters", len(filtered_transactions))
+st.dataframe(filtered_transactions)
 
 transaction_map = {
     item["transaction_id"]: item
-    for item in transactions
+    for item in filtered_transactions.to_dict(orient="records")
 }
-
-st.subheader("Failed transactions")
-st.dataframe(transactions)
 
 selected_ids = st.multiselect(
     "Select transactions",
