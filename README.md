@@ -281,3 +281,9 @@ failure codes.
 With FastAPI running, launch it with:
 
     python -m streamlit run processor_performance_dashboard.py
+
+
+## Export an investigation report
+
+Open a saved investigation in the dashboard and use Download JSON or
+Download CSV to save the report, answer, citations, and review details.
