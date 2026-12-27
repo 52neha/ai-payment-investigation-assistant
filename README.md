@@ -287,3 +287,10 @@ With FastAPI running, launch it with:
 
 Open a saved investigation in the dashboard and use Download JSON or
 Download CSV to save the report, answer, citations, and review details.
+
+
+## Filter transactions before investigating
+
+The investigation dashboard can filter failed transactions by processor,
+error code, and date range. Choose from the matching records before starting
+an investigation.
