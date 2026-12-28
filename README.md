@@ -293,4 +293,5 @@ Download CSV to save the report, answer, citations, and review details.
 
 The investigation dashboard can filter failed transactions by processor,
 error code, and date range. Choose from the matching records before starting
-an investigation.
+an investigation. Only selected matching transaction IDs are sent to the
+investigation workflow.
