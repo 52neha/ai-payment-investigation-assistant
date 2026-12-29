@@ -1,6 +1,7 @@
 """Interactive payment investigation dashboard."""
 
 import pandas as pd
+import pandas as pd
 import streamlit as st
 
 from payment_investigator.report_export import build_csv_export, build_json_export
@@ -129,55 +130,95 @@ try:
     if not history:
         st.info("No saved investigations yet.")
     else:
-        ids = [item["investigation_id"] for item in history]
-        selected = st.selectbox("Saved investigation", ids)
-        if st.button("Open investigation"):
-            st.session_state["opened_investigation"] = get_history_entry(selected)
-            st.session_state["opened_investigation_id"] = selected
+        history_df = pd.DataFrame(history)
+        history_df["created_at"] = pd.to_datetime(history_df["created_at"], utc=True)
+        history_df["date"] = history_df["created_at"].dt.date
 
-        if st.session_state.get("opened_investigation_id") == selected:
-            entry = st.session_state["opened_investigation"]
-            if entry["answer"]:
-                st.text(entry["answer"]["answer"])
-                st.json(entry["answer"]["procedure_citations"])
-            else:
-                st.write(entry["report"]["summary"])
-                st.json(entry["report"]["observed_facts"])
+        st.write("Filter saved investigations")
+        status_options = ["All"] + sorted(history_df["status"].dropna().unique())
+        status_filter = st.selectbox("Review status", status_options)
 
-            review = get_review(selected)
-            st.write("Review status", review["status"])
-            if review["review_note"]:
-                st.write("Review note", review["review_note"])
-            if review["reviewed_at"]:
-                st.write("Reviewed at", review["reviewed_at"])
+        start_date = history_df["date"].min()
+        end_date = history_df["date"].max()
+        date_range = st.date_input(
+            "Created date range",
+            value=(start_date, end_date),
+            key="history_date_range",
+        )
+        if isinstance(date_range, tuple):
+            range_start = date_range[0] or start_date
+            range_end = date_range[1] or end_date
+        else:
+            range_start = range_end = date_range
 
-            st.subheader("Download investigation")
-            st.download_button(
-                "Download JSON",
-                data=build_json_export(entry, review),
-                file_name=f"{selected}.json",
-                mime="application/json",
-                key=f"download_json_{selected}",
-            )
-            st.download_button(
-                "Download CSV",
-                data=build_csv_export(entry, review),
-                file_name=f"{selected}.csv",
-                mime="text/csv",
-                key=f"download_csv_{selected}",
-            )
+        filtered_history = history_df
+        if status_filter != "All":
+            filtered_history = filtered_history[
+                filtered_history["status"] == status_filter
+            ]
+        filtered_history = filtered_history[
+            filtered_history["date"].between(range_start, range_end)
+        ]
 
-            options = {
-                "draft": ["awaiting_review"],
-                "awaiting_review": ["confirmed", "dismissed"],
-            }.get(review["status"], [])
-            if options:
-                with st.form("review_form"):
-                    next_status = st.selectbox("New status", options)
-                    note = st.text_area("Review note", max_chars=1000)
-                    submitted = st.form_submit_button("Save review")
-                if submitted:
-                    update_review(selected, next_status, note)
-                    st.rerun()
+        st.dataframe(
+            filtered_history[
+                ["investigation_id", "created_at", "status", "summary"]
+            ],
+            hide_index=True,
+        )
+
+        if filtered_history.empty:
+            st.info("No investigations match these filters.")
+        else:
+            ids = filtered_history["investigation_id"].tolist()
+            selected = st.selectbox("Saved investigation", ids)
+            if st.button("Open investigation"):
+                st.session_state["opened_investigation"] = get_history_entry(selected)
+                st.session_state["opened_investigation_id"] = selected
+
+            if st.session_state.get("opened_investigation_id") == selected:
+                entry = st.session_state["opened_investigation"]
+                if entry["answer"]:
+                    st.text(entry["answer"]["answer"])
+                    st.json(entry["answer"]["procedure_citations"])
+                else:
+                    st.write(entry["report"]["summary"])
+                    st.json(entry["report"]["observed_facts"])
+
+                review = get_review(selected)
+                st.write("Review status", review["status"])
+                if review["review_note"]:
+                    st.write("Review note", review["review_note"])
+                if review["reviewed_at"]:
+                    st.write("Reviewed at", review["reviewed_at"])
+
+                st.subheader("Download investigation")
+                st.download_button(
+                    "Download JSON",
+                    data=build_json_export(entry, review),
+                    file_name=f"{selected}.json",
+                    mime="application/json",
+                    key=f"download_json_{selected}",
+                )
+                st.download_button(
+                    "Download CSV",
+                    data=build_csv_export(entry, review),
+                    file_name=f"{selected}.csv",
+                    mime="text/csv",
+                    key=f"download_csv_{selected}",
+                )
+
+                options = {
+                    "draft": ["awaiting_review"],
+                    "awaiting_review": ["confirmed", "dismissed"],
+                }.get(review["status"], [])
+                if options:
+                    with st.form("review_form"):
+                        next_status = st.selectbox("New status", options)
+                        note = st.text_area("Review note", max_chars=1000)
+                        submitted = st.form_submit_button("Save review")
+                    if submitted:
+                        update_review(selected, next_status, note)
+                        st.rerun()
 except RuntimeError as exc:
     st.error(str(exc))
