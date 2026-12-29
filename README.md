@@ -295,3 +295,9 @@ The investigation dashboard can filter failed transactions by processor,
 error code, and date range. Choose from the matching records before starting
 an investigation. Only selected matching transaction IDs are sent to the
 investigation workflow.
+
+
+## Filter investigation history
+
+The history view can filter saved reports by review status and creation date.
+The table shows matching investigation IDs, timestamps, and summaries.
