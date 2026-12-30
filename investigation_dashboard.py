@@ -178,12 +178,51 @@ try:
 
             if st.session_state.get("opened_investigation_id") == selected:
                 entry = st.session_state["opened_investigation"]
+                report_data = entry.get("report") or {}
+                transaction_ids = list(dict.fromkeys(
+                    transaction_id
+                    for fact in report_data.get("observed_facts", [])
+                    for transaction_id in fact.get("transaction_ids", [])
+                ))
+
                 if entry["answer"]:
                     st.text(entry["answer"]["answer"])
                     st.json(entry["answer"]["procedure_citations"])
                 else:
                     st.write(entry["report"]["summary"])
                     st.json(entry["report"]["observed_facts"])
+
+                if transaction_ids:
+                    st.subheader("Replay with a new question")
+                    st.caption(
+                        f"Uses the {len(transaction_ids)} transactions from this saved report."
+                    )
+                    with st.form(f"replay_form_{selected}"):
+                        replay_question = st.text_input(
+                            "New investigation question",
+                            value="What additional operational guidance applies?",
+                        )
+                        replay_top_k = st.slider(
+                            "Procedures to retrieve",
+                            min_value=1,
+                            max_value=10,
+                            value=3,
+                            key=f"replay_top_k_{selected}",
+                        )
+                        replay_submitted = st.form_submit_button(
+                            "Run as new investigation"
+                        )
+                    if replay_submitted:
+                        try:
+                            replay_result = run_workflow(
+                                transaction_ids,
+                                replay_question,
+                                replay_top_k,
+                            )
+                            st.session_state["investigation_result"] = replay_result
+                            st.rerun()
+                        except RuntimeError as exc:
+                            st.error(str(exc))
 
                 review = get_review(selected)
                 st.write("Review status", review["status"])
