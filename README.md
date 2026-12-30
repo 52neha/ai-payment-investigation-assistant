@@ -301,3 +301,10 @@ investigation workflow.
 
 The history view can filter saved reports by review status and creation date.
 The table shows matching investigation IDs, timestamps, and summaries.
+
+
+## Replay a saved investigation
+
+Open a saved investigation and enter a new question under Replay with a new
+question. The app reuses its transaction IDs and saves the replay as a new
+investigation.
