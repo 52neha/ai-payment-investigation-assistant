@@ -1,4 +1,16 @@
 services:
+
+  dashboard:
+    build:
+      context: .
+      dockerfile: Dockerfile.dashboard
+    ports:
+      - "8501:8501"
+    depends_on:
+      app:
+        condition: service_started
+    environment:
+      PAYMENT_API_URL: http://app:8000
   app:
     build: .
     ports:
