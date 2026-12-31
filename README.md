@@ -308,3 +308,14 @@ The table shows matching investigation IDs, timestamps, and summaries.
 Open a saved investigation and enter a new question under Replay with a new
 question. The app reuses its transaction IDs and saves the replay as a new
 investigation.
+
+
+## Run the API and dashboard with Docker Compose
+
+Build and start PostgreSQL, FastAPI, and the Streamlit investigation dashboard:
+
+    docker compose up --build -d
+
+Open the dashboard at http://localhost:8501 and the FastAPI docs at
+http://localhost:8000/docs. The dashboard reaches the API through the
+Compose service network.
