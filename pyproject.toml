@@ -12,6 +12,7 @@ dependencies = [
     "pgvector",
     "python-dotenv",
     "langgraph>=0.2,<2",
+    "streamlit>=1.40,<2",
 ]
 
 [build-system]

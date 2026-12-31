@@ -1,0 +1,12 @@
+FROM python:3.13-slim
+
+WORKDIR /app
+
+RUN pip install --no-cache-dir "pandas>=2.2,<3" "streamlit>=1.40,<2"
+
+COPY src/ /app/src/
+COPY investigation_dashboard.py /app/investigation_dashboard.py
+
+ENV PYTHONPATH=/app/src
+EXPOSE 8501
+CMD ["streamlit", "run", "/app/investigation_dashboard.py", "--server.address=0.0.0.0", "--server.port=8501", "--server.headless=true"]

@@ -1,10 +1,11 @@
 """API client for the investigation dashboard."""
 
 import json
+import os
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
-API_URL = "http://127.0.0.1:8000"
+API_URL = os.getenv("PAYMENT_API_URL", "http://127.0.0.1:8000")
 
 
 def request_json(path: str, payload: dict | None = None):
