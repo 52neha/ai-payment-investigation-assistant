@@ -319,3 +319,17 @@ Build and start PostgreSQL, FastAPI, and the Streamlit investigation dashboard:
 Open the dashboard at http://localhost:8501 and the FastAPI docs at
 http://localhost:8000/docs. The dashboard reaches the API through the
 Compose service network.
+
+
+## Check container health
+
+After starting Compose, inspect service readiness:
+
+    docker compose ps
+
+Follow recent API, dashboard, and database logs:
+
+    docker compose logs --tail 50 app dashboard postgres
+
+Compose waits for PostgreSQL before starting FastAPI, and for FastAPI
+before starting the dashboard. Each service has a health check.
