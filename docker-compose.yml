@@ -8,9 +8,15 @@ services:
       - "8501:8501"
     depends_on:
       app:
-        condition: service_started
+        condition: service_healthy
     environment:
       PAYMENT_API_URL: http://app:8000
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8501/_stcore/health', timeout=2).read()"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+      start_period: 15s
   app:
     build: .
     ports:
@@ -24,6 +30,12 @@ services:
       DATABASE_NAME: ${POSTGRES_DB:-payment_investigator}
       DATABASE_URL: postgresql://${POSTGRES_USER:-payment_app}:${POSTGRES_PASSWORD:-local_dev_only}@postgres:5432/${POSTGRES_DB:-payment_investigator}
       EMBEDDING_MODEL: ${EMBEDDING_MODEL:-sentence-transformers/all-MiniLM-L6-v2}
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health', timeout=2).read()"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+      start_period: 15s
 
   postgres:
     image: pgvector/pgvector:pg16-trixie
