@@ -333,3 +333,15 @@ Follow recent API, dashboard, and database logs:
 
 Compose waits for PostgreSQL before starting FastAPI, and for FastAPI
 before starting the dashboard. Each service has a health check.
+
+
+## Run a timeout investigation demo
+
+Start FastAPI with PostgreSQL available and procedure embeddings ingested.
+Then run the PowerShell demo script:
+
+    .\scripts\run_timeout_demo.ps1
+
+It submits the eight synthetic processor timeout transactions, prints the
+cited investigation summary, and saves the investigation in PostgreSQL.
+Override the question or top-k value with PowerShell parameters when needed.
